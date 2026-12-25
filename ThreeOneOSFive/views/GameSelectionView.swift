@@ -83,7 +83,7 @@ struct GameSelectionView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 15)
                         .background(
-                            Color(red: 0.075, green: 0.07, blue: 0.10).opacity(0.88),
+                            AppTheme.referenceCard,
                             in: RoundedRectangle(cornerRadius: 21, style: .continuous)
                         )
                         .overlay {
@@ -91,11 +91,11 @@ struct GameSelectionView: View {
                                 .stroke(
                                     AngularGradient(
                                         gradient: Gradient(colors: [
-                                            remoteTheme.deepAccent,
-                                            remoteTheme.accent,
-                                            remoteTheme.deepAccent,
-                                            remoteTheme.highlight,
-                                            remoteTheme.deepAccent
+                                            AppTheme.accent.opacity(0.72),
+                                            AppTheme.accent,
+                                            AppTheme.accent.opacity(0.56),
+                                            AppTheme.accent.opacity(0.88),
+                                            AppTheme.accent.opacity(0.72)
                                         ]),
                                         center: .center,
                                         startAngle: .degrees(-90 + borderPhase * 360),
@@ -104,11 +104,11 @@ struct GameSelectionView: View {
                                     lineWidth: borderPulse ? 1.9 : 1.35
                                 )
                                 .shadow(
-                                    color: remoteTheme.accent.opacity(borderPulse ? 0.42 : 0.18),
+                                    color: AppTheme.accent.opacity(borderPulse ? 0.42 : 0.18),
                                     radius: borderPulse ? 10 : 4
                                 )
                         }
-                        .shadow(color: remoteTheme.accent.opacity(0.16), radius: 12, y: 6)
+                        .shadow(color: AppTheme.accent.opacity(0.16), radius: 12, y: 6)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Selecionar FF NORMAL, Free Fire Normal")
@@ -150,7 +150,7 @@ struct GameSelectionView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 15)
                         .background(
-                            Color(red: 0.075, green: 0.07, blue: 0.10).opacity(0.88),
+                            AppTheme.referenceCard,
                             in: RoundedRectangle(cornerRadius: 21, style: .continuous)
                         )
                         .overlay {
@@ -158,11 +158,11 @@ struct GameSelectionView: View {
                                 .stroke(
                                     AngularGradient(
                                         gradient: Gradient(colors: [
-                                            remoteTheme.deepAccent,
-                                            remoteTheme.accent,
-                                            remoteTheme.deepAccent,
-                                            remoteTheme.highlight,
-                                            remoteTheme.deepAccent
+                                            AppTheme.accent.opacity(0.72),
+                                            AppTheme.accent,
+                                            AppTheme.accent.opacity(0.56),
+                                            AppTheme.accent.opacity(0.88),
+                                            AppTheme.accent.opacity(0.72)
                                         ]),
                                         center: .center,
                                         startAngle: .degrees(-90 + borderPhase * 360),
@@ -171,11 +171,11 @@ struct GameSelectionView: View {
                                     lineWidth: borderPulse ? 1.9 : 1.35
                                 )
                                 .shadow(
-                                    color: remoteTheme.accent.opacity(borderPulse ? 0.42 : 0.18),
+                                    color: AppTheme.accent.opacity(borderPulse ? 0.42 : 0.18),
                                     radius: borderPulse ? 10 : 4
                                 )
                         }
-                        .shadow(color: remoteTheme.accent.opacity(0.16), radius: 12, y: 6)
+                        .shadow(color: AppTheme.accent.opacity(0.16), radius: 12, y: 6)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Selecionar FF MAX, Free Fire MAX")

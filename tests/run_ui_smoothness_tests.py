@@ -81,6 +81,16 @@ assert "remoteTheme.highlight" in card
 assert "rotatingGlow" in card and "rotatingBorder" in card
 assert "accessibilityReduceMotion" not in card
 
+# Reference-style image cards preserve state, skin preview, accessibility and the animated ruby edge.
+reference_card = DESIGN.split("struct ReferencePatchCard: View {", 1)[1].split("private struct SkinIconPreviewSheet", 1)[0]
+assert "CachedPatchIcon(url: url, contentMode: isSkinTab ? .fit : .fill)" in reference_card
+assert 'private var stateLabel: String' in reference_card
+assert 'return "ATIVO"' in reference_card and 'return "BAIXAR"' in reference_card
+assert "Toque para desativar este patch" in reference_card
+assert "showingSkinIconPreview = true" in reference_card
+assert ".linear(duration: 4).repeatForever(autoreverses: false)" in reference_card
+assert ".rotationEffect(.degrees(borderPhase * 360))" in reference_card
+
 # The remote catalog's explicit order is retained even when packages are already cached locally.
 assert 'rank: (o["rank"] as? Int) ?? (o["sortOrder"] as? Int)' in LICENSE
 assert "Self.orderedCatalogItems(filteredItems)" in CATALOG
@@ -92,13 +102,28 @@ assert "localItems.first(where:" in patch_section
 assert "ForEach(localOnly)" in patch_section
 assert "ForEach(localItems)" not in patch_section
 
-# Category controls live in a compact left drawer; loading is an overlay and cannot shift the list.
+# Category chips, top brand bar and fixed reference navigation coexist with the accessible drawer.
+assert "private var categorySelector: some View" in CONTENT
+assert "categorySelector" in CONTENT
+assert "private var referenceTopBar: some View" in CONTENT
+assert "private var referenceBottomNavigation: some View" in CONTENT
+assert 'bottomNavigationItem(index: 0, title: "PATCHES"' in CONTENT
+assert 'bottomNavigationItem(index: 1, title: "HOLOGRAMAS"' in CONTENT
+assert 'bottomNavigationItem(index: 2, title: "BYPASS HORA"' in CONTENT
+assert "private func canSelectBottomTab(_ index: Int) -> Bool" in CONTENT
+assert "guard !selectionTapLocked, canSelectBottomTab(index) else { return }" in CONTENT
+assert ".disabled(!available)" in CONTENT
+assert "selectedMainPage = tab == .hologram ? 1 : 0" in CONTENT
+assert "selectedMainPage = 3" in CONTENT
 assert "private var drawerHandle: some View" in CONTENT
 assert "private var categoryDrawer: some View" in CONTENT
-assert "Puxe para abrir as categorias" in CONTENT
+assert 'accessibilityLabel("Abrir navegação e configurações")' in CONTENT
 assert "width: min(280, max(220, geometry.size.width - 64))" in CONTENT
 assert "PATCH CONTROL CENTER" not in CONTENT and "ExternalSystemHeaderAvatar" not in CONTENT
 assert 'Image(systemName: "gearshape.fill")' not in CONTENT
+assert "LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]" in CONTENT
+assert "ReferencePatchCard(" in CONTENT
+assert "PremiumPatchCard(" not in CONTENT
 dashboard = CONTENT.split("private var dashboardPage: some View", 1)[1].split("private var manualRestorePrompt", 1)[0]
 assert "if patchStore.isLoading" in dashboard
 assert ".overlay(alignment: .topTrailing)" in dashboard
@@ -178,6 +203,6 @@ for name in sorted(expected):
 # The global accent palette is remotely configurable and keeps dark surfaces.
 assert "static var accent: Color { RemoteTheme.shared.accent }" in DESIGN
 assert "static var secondaryAccent: Color { RemoteTheme.shared.highlight }" in DESIGN
-assert "static let defaultHex = \"#B80616\"" in DESIGN
+assert "static let defaultHex = \"#D32F2F\"" in DESIGN
 
-print("UI smoothness, 24 FPS particle loop, side drawer, fixed loading overlay, circular cards, ruby border and red-black palette checks passed.")
+print("UI smoothness, 24 FPS particles, reference grid and fixed navigation, state/accessibility regressions, animated ruby cards and red-black palette checks passed.")

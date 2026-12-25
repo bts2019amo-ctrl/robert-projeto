@@ -4,7 +4,7 @@ import CryptoKit
 
 final class RemoteTheme: ObservableObject {
     static let shared = RemoteTheme()
-    static let defaultHex = "#B80616"
+    static let defaultHex = "#D32F2F"
     @Published private(set) var hexColor: String
 
     private init() {
@@ -61,11 +61,11 @@ enum AppTheme {
 	static var cyberBlue: Color { RemoteTheme.shared.deepAccent }
 	static var rgbRed: Color { RemoteTheme.shared.accent }
 	static var rgbGreen: Color { RemoteTheme.shared.highlight }
-    static let pageBackground = Color(red: 0.008, green: 0.009, blue: 0.011)
-    static let consoleBackground = Color(red: 0.020, green: 0.021, blue: 0.024)
-    static let referenceCard = Color(red: 0.040, green: 0.041, blue: 0.045)
-    static let controlSurface = Color(red: 0.068, green: 0.070, blue: 0.075)
-	static var rgbGradient: LinearGradient { LinearGradient(colors: [RemoteTheme.shared.deepAccent, RemoteTheme.shared.deepAccent.mixed(toward: .black, amount: 0.65)], startPoint: .leading, endPoint: .trailing) }
+    static let pageBackground = Color(red: 0.004, green: 0.004, blue: 0.006)
+    static let consoleBackground = Color(red: 0.035, green: 0.035, blue: 0.039)
+    static let referenceCard = Color(red: 0.058, green: 0.058, blue: 0.063)
+    static let controlSurface = Color(red: 0.090, green: 0.090, blue: 0.098)
+	static var rgbGradient: LinearGradient { LinearGradient(colors: [RemoteTheme.shared.highlight, RemoteTheme.shared.accent, RemoteTheme.shared.deepAccent], startPoint: .topLeading, endPoint: .bottomTrailing) }
     static let panelGradient = LinearGradient(colors: [referenceCard, consoleBackground], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let signalEdge = LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.04), Color.white.opacity(0.12)], startPoint: .leading, endPoint: .trailing)
     static let pageInset: CGFloat = 16
@@ -666,6 +666,242 @@ struct PremiumPatchCard: View {
         .foregroundStyle(stateTint)
         .frame(width: iconSize, height: iconSize)
 	}
+}
+
+struct ReferencePatchCard: View {
+    let name: String
+    let target: String
+    let isEnabled: Bool
+    let isPending: Bool
+    let isBusy: Bool
+    let isOperationLocked: Bool
+    let isAvailable: Bool
+    let isDownloadable: Bool
+    let previewURL: String?
+    let metadata: String?
+    let detailsAction: (() -> Void)?
+    let action: () -> Void
+
+    @State private var borderPhase = 0.0
+    @State private var showingSkinIconPreview = false
+    @ObservedObject private var remoteTheme = RemoteTheme.shared
+
+    private var displayedEnabled: Bool { isEnabled || isPending }
+    private var canStartAction: Bool { isAvailable || isDownloadable || isEnabled || isPending }
+    private var isInteractive: Bool { !isBusy && !isOperationLocked && canStartAction }
+    private var isSkinTab: Bool { target.uppercased() == "SKIN" }
+    private var monogram: String {
+        let letters = name.split(separator: " ").prefix(2).compactMap { $0.first }
+        return letters.isEmpty ? "•" : String(letters).uppercased()
+    }
+    private var stateTint: Color {
+        if isBusy || isPending { return remoteTheme.highlight }
+        if isEnabled || isDownloadable { return remoteTheme.accent }
+        return isAvailable ? remoteTheme.accent : Color.white.opacity(0.46)
+    }
+    private var stateLabel: String {
+        if isBusy { return isEnabled ? "ATIVANDO" : "DESATIVANDO" }
+        if isPending { return "AGUARDANDO" }
+        if isEnabled { return "ATIVO" }
+        if isDownloadable { return "BAIXAR" }
+        if !isAvailable { return "INDISPONÍVEL" }
+        return "DESATIVADO"
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Button(action: action) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ZStack(alignment: .topTrailing) {
+                        Group {
+                            if isBusy {
+                                ProgressView().tint(remoteTheme.highlight)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else if let previewURL, let url = URL(string: previewURL) {
+                                CachedPatchIcon(url: url, contentMode: isSkinTab ? .fit : .fill) {
+                                    fallbackArtwork
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else {
+                                fallbackArtwork
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
+                        }
+                        .background(AppTheme.controlSurface)
+
+                        LinearGradient(
+                            colors: [.clear, Color.black.opacity(0.14), Color.black.opacity(0.82)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .allowsHitTesting(false)
+
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(spacing: 5) {
+                                Text(target.uppercased())
+                                    .font(.system(size: 8, weight: .black, design: .monospaced))
+                                    .tracking(0.7)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 5)
+                                    .background(Color.black.opacity(0.70), in: Capsule())
+                                Spacer(minLength: 4)
+                                stateIndicator
+                            }
+                            Spacer(minLength: 8)
+                            if let metadata, !metadata.isEmpty {
+                                Text(metadata)
+                                    .font(.system(size: 8, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.78))
+                                    .lineLimit(1)
+                            }
+                        }
+                        .foregroundStyle(.white)
+                        .padding(9)
+                    }
+                    .frame(height: 128)
+                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(name)
+                            .font(.system(size: 13, weight: .black, design: .rounded))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .minimumScaleFactor(0.78)
+                            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+
+                        HStack(spacing: 6) {
+                            Circle().fill(stateTint).frame(width: 6, height: 6)
+                            Text(stateLabel)
+                                .font(.system(size: 9, weight: .black, design: .monospaced))
+                                .tracking(0.45)
+                                .foregroundStyle(stateTint)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.72)
+                            Spacer(minLength: 0)
+                            Image(systemName: displayedEnabled ? "checkmark" : (isDownloadable ? "arrow.down" : "chevron.right"))
+                                .font(.system(size: 9, weight: .black))
+                                .foregroundStyle(displayedEnabled ? .white : .white.opacity(0.58))
+                        }
+                    }
+                    .padding(.horizontal, 11)
+                    .padding(.top, 10)
+                    .padding(.bottom, 11)
+                }
+                .background(AppTheme.referenceCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Color.white.opacity(0.10), lineWidth: 0.8)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(animatedBorder, lineWidth: displayedEnabled || isBusy ? 1.5 : 0.8)
+                        .rotationEffect(.degrees(borderPhase * 360))
+                        .mask(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(lineWidth: displayedEnabled || isBusy ? 1.5 : 0.8))
+                        .allowsHitTesting(false)
+                }
+                .shadow(color: remoteTheme.accent.opacity(displayedEnabled ? 0.24 : 0.08), radius: displayedEnabled ? 10 : 4, y: 3)
+            }
+            .buttonStyle(.plain)
+            .disabled(!isInteractive)
+            .opacity(isBusy ? 0.84 : ((isOperationLocked || !canStartAction) ? 0.72 : 1))
+            .accessibilityLabel(name)
+            .accessibilityValue(stateLabel)
+            .accessibilityHint(isInteractive ? (displayedEnabled ? "Toque para desativar este patch" : "Toque para ativar este patch") : "Patch indisponível no momento")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default) { if isInteractive { action() } }
+            .contextMenu {
+                if let detailsAction {
+                    Button(action: detailsAction) { Label("Ver detalhes", systemImage: "info.circle") }
+                }
+            }
+
+            if isSkinTab, previewURL != nil {
+                Button { showingSkinIconPreview = true } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 10, weight: .black))
+                        .foregroundStyle(.white)
+                        .frame(width: 27, height: 27)
+                        .background(Color.black.opacity(0.80), in: Circle())
+                        .overlay(Circle().stroke(Color.white.opacity(0.72), lineWidth: 0.8))
+                }
+                .buttonStyle(.plain)
+                .padding(8)
+                .accessibilityLabel("Visualizar ícone completo: \(name)")
+                .zIndex(1)
+            }
+        }
+        .animation(.spring(response: 0.28, dampingFraction: 0.78), value: isEnabled)
+        .animation(.easeOut(duration: 0.18), value: isBusy)
+        .onAppear {
+            borderPhase = 0
+            withAnimation(.linear(duration: 4).repeatForever(autoreverses: false)) {
+                borderPhase = 1
+            }
+        }
+        .sheet(isPresented: $showingSkinIconPreview) {
+            if let previewURL, let url = URL(string: previewURL) {
+                SkinIconPreviewSheet(name: name, url: url)
+            } else {
+                EmptyView()
+            }
+        }
+    }
+
+    private var fallbackArtwork: some View {
+        ZStack {
+            AppTheme.panelGradient
+            Image(systemName: displayedEnabled ? "checkmark.seal.fill" : "sparkles")
+                .font(.system(size: 25, weight: .bold))
+                .foregroundStyle(stateTint.opacity(0.88))
+            Text(monogram)
+                .font(.system(size: 13, weight: .black, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.92))
+                .padding(8)
+                .background(Color.black.opacity(0.58), in: Capsule())
+                .offset(y: 37)
+        }
+    }
+
+    @ViewBuilder
+    private var stateIndicator: some View {
+        if isBusy {
+            ProgressView().tint(.white).controlSize(.mini)
+                .frame(width: 25, height: 25)
+                .background(Color.black.opacity(0.70), in: Circle())
+        } else if displayedEnabled {
+            Image(systemName: "checkmark")
+                .font(.system(size: 10, weight: .black))
+                .foregroundStyle(.white)
+                .frame(width: 25, height: 25)
+                .background(AppTheme.rgbGradient, in: Circle())
+        } else if !canStartAction {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white.opacity(0.72))
+                .frame(width: 25, height: 25)
+                .background(Color.black.opacity(0.70), in: Circle())
+        } else {
+            Circle().fill(Color.black.opacity(0.70)).frame(width: 25, height: 25)
+        }
+    }
+
+    private var animatedBorder: AngularGradient {
+        AngularGradient(
+            gradient: Gradient(stops: [
+                .init(color: .clear, location: 0.00),
+                .init(color: .clear, location: 0.62),
+                .init(color: remoteTheme.deepAccent, location: 0.72),
+                .init(color: remoteTheme.accent, location: 0.80),
+                .init(color: remoteTheme.highlight, location: 0.86),
+                .init(color: remoteTheme.accent, location: 0.92),
+                .init(color: .clear, location: 1.00)
+            ]),
+            center: .center,
+            startAngle: .degrees(-90),
+            endAngle: .degrees(270)
+        )
+    }
 }
 
 private struct SkinIconPreviewSheet: View {

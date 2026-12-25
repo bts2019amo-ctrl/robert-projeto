@@ -91,7 +91,7 @@ struct ContentView: View {
     private func selectValidGameTab() {
         guard !visibleGameTabs.contains(selectedGameTab), let first = visibleGameTabs.first else { return }
         selectedGameTab = first
-        selectedMainPage = 0
+        selectedMainPage = first == .hologram ? 1 : 0
     }
 
     private var visibleRemoteItems: [FilzaLicense.CatalogItem] {
@@ -160,6 +160,154 @@ struct ContentView: View {
         UserDefaults.standard.set(appliedPatchIDs.map(\.uuidString), forKey: persistedPatchIDsKey)
     }
 
+    private var selectedBottomTab: Int? {
+        selectedMainPage == 3 ? nil : selectedMainPage
+    }
+
+    private var catalogStatusText: String {
+        guard !onlineCatalog.items.isEmpty else {
+            if onlineCatalog.isRefreshing { return "CONECTANDO" }
+            return onlineCatalog.downloadError == nil ? "AGUARDANDO" : "OFFLINE"
+        }
+        return "\(onlineCatalog.items.count) PATCHES"
+    }
+
+    private var catalogStatusColor: Color {
+        onlineCatalog.items.isEmpty && onlineCatalog.downloadError != nil ? .orange : AppTheme.secondaryAccent
+    }
+
+    private func canSelectBottomTab(_ index: Int) -> Bool {
+        guard !visibleGameTabs.isEmpty else { return index != 1 }
+        switch index {
+        case 0: return visibleGameTabs.contains { $0 != .hologram }
+        case 1: return visibleGameTabs.contains(.hologram)
+        default: return true
+        }
+    }
+
+    private func selectBottomTab(_ index: Int) {
+        guard !selectionTapLocked, canSelectBottomTab(index) else { return }
+        withAnimation(.easeInOut(duration: 0.22)) {
+            switch index {
+            case 0:
+                if selectedGameTab == .hologram {
+                    guard let firstPatchTab = visibleGameTabs.first(where: { $0 != .hologram }) else { return }
+                    selectedGameTab = firstPatchTab
+                }
+                selectedMainPage = 0
+            case 1:
+                selectedGameTab = .hologram
+                selectedMainPage = 1
+            default:
+                selectedMainPage = 2
+            }
+        }
+    }
+
+    private var referenceTopBar: some View {
+        HStack(spacing: 10) {
+            FilzaBrandMark(size: 38)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("PROXY EXTERNAL")
+                    .font(.system(size: 13, weight: .black, design: .rounded))
+                    .tracking(0.8)
+                    .foregroundStyle(.white)
+                Text(topBarSubtitle)
+                    .font(.system(size: 8, weight: .black, design: .monospaced))
+                    .tracking(0.65)
+                    .foregroundStyle(AppTheme.secondaryAccent)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            HStack(spacing: 5) {
+                StatusDot(color: catalogStatusColor, size: 6)
+                Text(catalogStatusText)
+                    .font(.system(size: 8, weight: .black, design: .monospaced))
+                    .tracking(0.35)
+                    .foregroundStyle(.white.opacity(0.88))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, 8)
+            .frame(minHeight: 29)
+            .background(AppTheme.controlSurface, in: Capsule())
+            .overlay(Capsule().stroke(catalogStatusColor.opacity(0.42), lineWidth: 0.8))
+
+            Button {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+                    isMenuExpanded.toggle()
+                }
+            } label: {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 13, weight: .black))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(AppTheme.referenceCard, in: Circle())
+                    .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 0.8))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Abrir navegação e configurações")
+        }
+        .padding(.horizontal, 15)
+        .padding(.top, 8)
+        .padding(.bottom, 9)
+        .background(AppTheme.pageBackground)
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.7) }
+    }
+
+    private var topBarSubtitle: String {
+        switch selectedMainPage {
+        case 1: return "HOLOGRAMAS · \(selectedGame.displayName)"
+        case 2: return "BYPASS HORA"
+        case 3: return "CENTRAL DE TUTORIAIS"
+        default: return "PATCHES · \(selectedGame.displayName)"
+        }
+    }
+
+    private var referenceBottomNavigation: some View {
+        HStack(spacing: 5) {
+            bottomNavigationItem(index: 0, title: "PATCHES", icon: "square.grid.2x2.fill")
+            bottomNavigationItem(index: 1, title: "HOLOGRAMAS", icon: "wand.and.stars")
+            bottomNavigationItem(index: 2, title: "BYPASS HORA", icon: "clock.arrow.circlepath")
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 5)
+        .background(AppTheme.pageBackground.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.7) }
+    }
+
+    private func bottomNavigationItem(index: Int, title: String, icon: String) -> some View {
+        let selected = selectedBottomTab == index
+        let available = canSelectBottomTab(index)
+        return Button { selectBottomTab(index) } label: {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .black))
+                Text(title)
+                    .font(.system(size: 8, weight: .black, design: .monospaced))
+                    .tracking(0.3)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+            .foregroundStyle(selected ? .white : .white.opacity(available ? 0.54 : 0.28))
+            .frame(maxWidth: .infinity, minHeight: 47)
+            .padding(.horizontal, 4)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous).fill(AppTheme.rgbGradient)
+                }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .stroke(selected ? AppTheme.secondaryAccent.opacity(0.48) : Color.clear, lineWidth: 0.8)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(!available)
+        .accessibilityLabel(title)
+    }
+
     private var dashboardPage: some View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
@@ -186,6 +334,7 @@ struct ContentView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Voltar à seleção de jogo")
                     }
+                    categorySelector
                     if shouldShowPairingRecovery {
                         pairingRecoveryPanel
                     }
@@ -223,6 +372,46 @@ struct ContentView: View {
                 }
             }
         }
+    }
+
+    private var categorySelector: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(visibleGameTabs, id: \.self) { tab in
+                    let selected = selectedGameTab == tab
+                    Button {
+                        guard !selectionTapLocked else { return }
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            selectedGameTab = tab
+                            selectedMainPage = tab == .hologram ? 1 : 0
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: tab.icon)
+                                .font(.system(size: 10, weight: .black))
+                            Text(tab.displayTitle.uppercased())
+                                .font(.system(size: 9, weight: .black, design: .monospaced))
+                                .tracking(0.35)
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(selected ? .white : .white.opacity(0.66))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 34)
+                        .background {
+                            Capsule().fill(AppTheme.referenceCard)
+                            if selected {
+                                Capsule().fill(AppTheme.rgbGradient)
+                            }
+                        }
+                        .overlay(Capsule().stroke(selected ? AppTheme.secondaryAccent.opacity(0.58) : Color.white.opacity(0.08), lineWidth: 0.8))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .accessibilityLabel("Categorias de patches")
     }
 
     private var manualRestorePrompt: some View {
@@ -318,12 +507,12 @@ struct ContentView: View {
                 .padding(.bottom, 4)
 
                 ForEach(visibleGameTabs, id: \.self) { tab in
-                    let selected = selectedMainPage == 0 && selectedGameTab == tab
+                    let selected = (selectedMainPage == 0 || selectedMainPage == 1) && selectedGameTab == tab
                     Button {
                         guard !selectionTapLocked else { return }
                         withAnimation(.easeInOut(duration: 0.18)) {
                             selectedGameTab = tab
-                            selectedMainPage = 0
+                            selectedMainPage = tab == .hologram ? 1 : 0
                             isMenuExpanded = false
                         }
                     } label: {
@@ -357,7 +546,7 @@ struct ContentView: View {
 
                 Button {
                     withAnimation(.easeInOut(duration: 0.18)) {
-                        selectedMainPage = 1
+                        selectedMainPage = 3
                         isMenuExpanded = false
                     }
                 } label: {
@@ -403,7 +592,7 @@ struct ContentView: View {
                 }
                 .buttonStyle(.plain)
 
-                Text("PUXE A BARRA PARA FECHAR")
+                Text("TOQUE FORA OU DESLIZE PARA FECHAR")
                     .font(.system(size: 8, weight: .bold, design: .monospaced))
                     .tracking(0.7)
                     .foregroundStyle(.white.opacity(0.38))
@@ -428,17 +617,22 @@ struct ContentView: View {
             ZStack(alignment: .leading) {
                 ParticleFieldBackground()
 
-                Group {
-                    if selectedMainPage == 0 {
-                        dashboardPage
-                            .transition(.opacity)
-                    } else if selectedMainPage == 1 {
-                        TutorialsView()
-                            .transition(.opacity)
-                    } else {
-                        ProxyTabView()
-                            .transition(.opacity)
+                VStack(spacing: 0) {
+                    referenceTopBar
+                    Group {
+                        if selectedMainPage == 0 || selectedMainPage == 1 {
+                            dashboardPage
+                                .transition(.opacity)
+                        } else if selectedMainPage == 3 {
+                            TutorialsView()
+                                .transition(.opacity)
+                        } else {
+                            ProxyTabView()
+                                .transition(.opacity)
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    referenceBottomNavigation
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -467,10 +661,6 @@ struct ContentView: View {
                                 }
                             }
                         )
-                } else {
-                    drawerHandle
-                        .position(x: 17, y: geometry.size.height * 0.52)
-                        .zIndex(2)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -548,13 +738,16 @@ struct ContentView: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(selectedGameTab.displayTitle)
+                Text(selectedMainPage == 1 ? "HOLOGRAMAS" : "PATCHES")
                     .font(.system(size: 21, weight: .black, design: .rounded))
                     .foregroundStyle(.white)
                 Spacer()
-                Text("\(remoteItems.count + localOnly.count) opções")
+                Text("\(remoteItems.count + localOnly.count) OPÇÕES")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .foregroundStyle(AppTheme.secondaryAccent)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6)
+                    .background(AppTheme.accent.opacity(0.11), in: Capsule())
             }
 
             Text("Ativação manual: toque em um patch para ativar ou desativar.")
@@ -563,33 +756,47 @@ struct ContentView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if let downloadError = onlineCatalog.downloadError {
-                Text(downloadError)
-                    .font(.system(size: 11, weight: .regular))
-                    .foregroundStyle(.orange.opacity(0.9))
-                    .padding(.vertical, 4)
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.orange)
+                    Text(downloadError)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.74))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppTheme.referenceCard, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(Color.orange.opacity(0.26), lineWidth: 0.8))
             }
 
             if remoteItems.isEmpty && localOnly.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(spacing: 9) {
+                    Image(systemName: "square.grid.2x2")
+                        .font(.system(size: 26, weight: .medium))
+                        .foregroundStyle(AppTheme.secondaryAccent)
                     Text("Nenhum patch nesta categoria")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.82))
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.86))
                     Text("Os patches disponíveis aparecerão aqui.")
-                        .font(.system(size: 12, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.48))
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.50))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 22)
+                .frame(maxWidth: .infinity, minHeight: 170)
+                .multilineTextAlignment(.center)
+                .padding(16)
+                .background(AppTheme.referenceCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.8))
             } else {
-                LazyVStack(spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 12) {
                     ForEach(remoteItems, id: \.id) { remote in
                         if let local = localItems.first(where: { $0.packageURL.lastPathComponent == remote.localFilename }) {
                             patchCardView(for: local)
                         } else {
-                            PremiumPatchCard(
+                            ReferencePatchCard(
                                 name: remote.name,
                                 target: selectedGameTab.rawValue,
-                                color: AppTheme.accent,
                                 isEnabled: onlineCatalog.isEnabled(remote),
                                 isPending: false,
                                 isBusy: onlineCatalog.activeID == remote.id,
@@ -682,15 +889,15 @@ struct ContentView: View {
         let busy = patchOperationBusy && activePatchID == item.uniqueID
         let locked = (patchOperationBusy || onlineCatalog.activeID != nil) && !busy
         let remote = remoteCatalogItem(for: item)
-        PremiumPatchCard(
+        ReferencePatchCard(
             name: remote?.name ?? item.displayName,
             target: selectedGameTab.rawValue,
-            color: AppTheme.accent,
             isEnabled: enabled,
             isPending: isPending,
             isBusy: busy,
             isOperationLocked: locked,
             isAvailable: enabled || isPackageAvailable(item),
+            isDownloadable: false,
             previewURL: remote?.img,
             metadata: item.isLocked ? "Protegido · desbloqueio necessário" : "Schema \(item.summary.schemaVersion) · pacote verificado",
             detailsAction: {
