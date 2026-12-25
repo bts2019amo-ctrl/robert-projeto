@@ -229,6 +229,7 @@ struct ProxySystemLogo: View {
 
 struct ParticleFieldBackground: View {
     @ObservedObject private var remoteTheme = RemoteTheme.shared
+    @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         GeometryReader { geometry in
             ZStack {
@@ -246,7 +247,7 @@ struct ParticleFieldBackground: View {
                     Self.drawConstellation(in: &context, size: size, phase: 0, motionScale: 0, highlight: remoteTheme.highlight, deepAccent: remoteTheme.deepAccent)
                 }
 
-				TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: false)) { timeline in
+				TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: scenePhase != .active)) { timeline in
 					Canvas { context, size in
 						Self.drawMovingParticles(
 							in: &context,

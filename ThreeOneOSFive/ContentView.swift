@@ -616,6 +616,7 @@ struct ContentView: View {
                                         }
                                     }
                                     patchStore.reload()
+                                    restorePersistedPatchIDs()
                                 }
                             }
                         }
@@ -651,8 +652,11 @@ struct ContentView: View {
     }
 
     private func isPatchApplied(_ item: PatchLibraryItem) -> Bool {
-        // Journal snapshots are loaded off-main. Never wait for a remote write lock during SwiftUI rendering.
-        appliedPatchIDs.contains(item.uniqueID)
+        // Receipts remain the source of truth; the catalog state bridges the
+        // first remote apply while the library reloads the newly cached package.
+        if appliedPatchIDs.contains(item.uniqueID) { return true }
+        guard let remote = remoteCatalogItem(for: item) else { return false }
+        return onlineCatalog.isEnabled(remote)
     }
 
     private func remoteCatalogItem(for item: PatchLibraryItem) -> FilzaLicense.CatalogItem? {

@@ -531,8 +531,9 @@ struct PremiumPatchCard: View {
 					.overlay(cardShape.stroke(Color.white.opacity(0.11), lineWidth: 0.85))
 					.overlay(cardShape.stroke(remoteTheme.deepAccent.opacity(0.92), lineWidth: 1.25))
 				.overlay {
-					cardShape
-						.stroke(rotatingBorder, lineWidth: 1.55)
+					Rectangle()
+						.fill(rotatingBorder)
+						.rotationEffect(.degrees(borderPhase * 360))
 						.mask(cardShape.stroke(lineWidth: 1.8))
 						.opacity(isEnabled || isPending ? 1.0 : 0.90)
 						.allowsHitTesting(false)
@@ -608,11 +609,11 @@ struct PremiumPatchCard: View {
 					.init(color: remoteTheme.accent, location: 0.92),
 					.init(color: remoteTheme.deepAccent, location: 0.97),
 				.init(color: .clear, location: 1.00)
-			]),
-			center: .center,
-			startAngle: .degrees(-90 + borderPhase * 360),
-			endAngle: .degrees(270 + borderPhase * 360)
-		)
+				]),
+				center: .center,
+				startAngle: .degrees(-90),
+				endAngle: .degrees(270)
+			)
 	}
 
 	private var selectionIndicator: some View {

@@ -310,7 +310,9 @@ private struct PatchProjectDetailView: View {
     }
 
     private var receipt: PatchTransactionReceipt? {
-        DevicePatchService.latestReceipt(projectID: projectID)
+        guard let item else { return nil }
+        return DevicePatchService.latestReceipt(projectID: item.uniqueID)
+            ?? DevicePatchService.latestReceipt(projectID: item.id)
     }
 
     private var isStructuredProject: Bool {
@@ -518,7 +520,10 @@ private struct PatchProjectDetailView: View {
             }
             Task.detached(priority: .userInitiated) {
                 do {
-                    _ = try DevicePatchService.apply(project: baseProject)
+                    var project = baseProject
+                    let legacyReceipt = DevicePatchService.latestReceipt(projectID: item.id)
+                    project.id = legacyReceipt?.projectID ?? item.uniqueID
+                    _ = try DevicePatchService.apply(project: project)
                     await MainActor.run {
                         store.reload()
                         isWorking = false

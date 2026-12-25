@@ -120,6 +120,7 @@ final class PatchCatalogStore: ObservableObject {
         prefetchIcons(for: incoming)
         guard !incoming.isEmpty else {
             PatchProjectStore.shared.reload()
+            syncEnabledStates()
             downloadError = "Nenhum patch .3105 está publicado no PatchHub no momento. Publique/ative um pacote no site e atualize."
             return
         }
@@ -135,6 +136,7 @@ final class PatchCatalogStore: ObservableObject {
 
         guard !candidates.isEmpty else {
             PatchProjectStore.shared.reload()
+            syncEnabledStates()
             return
         }
 
@@ -165,6 +167,7 @@ final class PatchCatalogStore: ObservableObject {
         }
 
         PatchProjectStore.shared.reload()
+        syncEnabledStates()
         if failedDownloads > 0 {
             let detail = firstDownloadFailure.map { " Primeiro erro: \($0)" } ?? ""
             downloadError = "Não foi possível carregar \(failedDownloads) opção(ões). Elas continuam visíveis; toque para tentar novamente.\(detail)"

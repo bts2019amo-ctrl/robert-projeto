@@ -12,7 +12,7 @@ CATALOG = (ROOT / "ThreeOneOSFive/helpers/PatchCatalogStore.swift").read_text()
 LICENSE = (ROOT / "ThreeOneOSFive/helpers/FilzaLicense.swift").read_text()
 
 # Keep the constellation static; a low-cost Canvas timeline explicitly redraws moving particles.
-assert "TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: false))" in BACKGROUND
+assert "TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: scenePhase != .active))" in BACKGROUND
 assert "drawConstellation(in: &context, size: size, phase: 0, motionScale: 0, highlight: remoteTheme.highlight, deepAccent: remoteTheme.deepAccent)" in BACKGROUND
 assert "timeline.date.timeIntervalSinceReferenceDate" in BACKGROUND
 assert "private static func drawMovingParticles" in BACKGROUND
@@ -73,7 +73,8 @@ assert "RoundedRectangle(cornerRadius: 21, style: .continuous)" in card
 assert "AngularGradient(" in card and "repeatForever(autoreverses: false)" in card
 assert ".linear(duration: 4).repeatForever(autoreverses: false)" in card
 assert "borderPhase = 1" in card
-assert "startAngle: .degrees(-90 + borderPhase * 360)" in card
+assert ".rotationEffect(.degrees(borderPhase * 360))" in card
+assert "startAngle: .degrees(-90)" in card
 assert "remoteTheme.deepAccent.opacity(0.92)" in card
 assert "remoteTheme.highlight" in card
 assert "rotatingGlow" in card and "rotatingBorder" in card
@@ -126,6 +127,14 @@ assert 'request.cachePolicy = .useProtocolCachePolicy' in DESIGN
 assert ".reloadIgnoringLocalCacheData" not in DESIGN
 assert "preparingThumbnail(of: CGSize(width: 192, height: 192))" in DESIGN
 assert "private static var inFlight: [URL: Task<Data?, Never>]" in DESIGN
+
+# The first remote apply reconciles its journal-backed state into the local card,
+# and the library editor uses the same stable journal ID with legacy fallback.
+assert "restorePersistedPatchIDs()" in patch_section
+assert "return onlineCatalog.isEnabled(remote)" in CONTENT
+assert "project.id = legacyReceipt?.projectID ?? item.uniqueID" in (ROOT / "ThreeOneOSFive/views/PatchProjectsView.swift").read_text()
+assert "DevicePatchService.latestReceipt(projectID: item.uniqueID)" in (ROOT / "ThreeOneOSFive/views/PatchProjectsView.swift").read_text()
+assert "syncEnabledStates()" in CATALOG
 
 # The old variable-rate speech synthesizer is replaced by cached WAV players in the app bundle.
 assert "AVSpeechSynthesizer" not in CONTENT
