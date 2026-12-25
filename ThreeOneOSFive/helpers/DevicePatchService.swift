@@ -169,19 +169,37 @@ enum DevicePatchService {
     /// os de ativações repetidas, até não sobrar nenhum.
     static func restoreAllReceipts(projectID: UUID,
                                    allowModifiedPatchedFiles: Bool = true) -> (ok: Bool, error: String?, restored: Int) {
+        restoreAllReceipts(projectIDs: [projectID], allowModifiedPatchedFiles: allowModifiedPatchedFiles)
+    }
+
+    /// Também restaura journals antigos que foram gravados usando IDs alternativos do pacote.
+    static func restoreAllReceipts(projectIDs: Set<UUID>,
+                                   allowModifiedPatchedFiles: Bool = true) -> (ok: Bool, error: String?, restored: Int) {
         var restored = 0
         var lastError: String?
-        for _ in 0..<12 {
-            guard let receipt = latestReceipt(projectID: projectID) else { break }
+        var attempts = 0
+        while attempts < 12 {
+            guard let receipt = projectIDs
+                .compactMap({ latestReceipt(projectID: $0) })
+                .max(by: { $0.createdAt < $1.createdAt }) else { break }
             do {
                 try restore(receipt: receipt, allowModifiedPatchedFiles: allowModifiedPatchedFiles)
                 restored += 1
+                attempts += 1
+                if latestReceipt(projectID: receipt.projectID)?.id == receipt.id {
+                    lastError = "A restauração não foi confirmada pelo registro do patch."
+                    break
+                }
             } catch {
                 lastError = error.localizedDescription
                 break
             }
         }
-        return (!hasPendingReceipt(projectID: projectID), lastError, restored)
+        let stillPending = projectIDs.contains { hasPendingReceipt(projectID: $0) }
+        if stillPending && lastError == nil {
+            lastError = "Ainda há um registro de patch ativo após a restauração."
+        }
+        return (!stillPending, lastError, restored)
     }
 
     struct RecoveryResult {

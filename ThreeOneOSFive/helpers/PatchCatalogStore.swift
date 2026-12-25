@@ -19,6 +19,7 @@ final class PatchCatalogStore: ObservableObject {
     @Published private(set) var maintenanceEnabled = false
     @Published private(set) var maintenanceMessage = "O app está temporariamente em manutenção. Tente novamente mais tarde."
     private var enabledIDs: Set<String> = []
+    private var enabledStateSyncRevision: UInt64 = 0
 
     private let cacheDir: URL
     private var refreshInFlight = false
@@ -65,6 +66,7 @@ final class PatchCatalogStore: ObservableObject {
     }
 
     func suspendSession() {
+        enabledStateSyncRevision &+= 1
         eventStreamTask?.cancel()
         eventStreamTask = nil
         clientKey = nil
@@ -482,6 +484,7 @@ final class PatchCatalogStore: ObservableObject {
     /// The journals are already restored on disk; without this explicit clear,
     /// the old card could remain visually marked as active until a later sync.
     func clearEnabledStates() {
+        enabledStateSyncRevision &+= 1
         activeID = nil
         enabledIDs.removeAll()
     }
@@ -505,6 +508,8 @@ final class PatchCatalogStore: ObservableObject {
     }
 
     func syncEnabledStates() {
+        enabledStateSyncRevision &+= 1
+        let revision = enabledStateSyncRevision
         let catalog = items
         Task { [weak self] in
             let ids = await Task.detached(priority: .utility) {
@@ -516,7 +521,8 @@ final class PatchCatalogStore: ObservableObject {
                     return item.id
                 })
             }.value
-            self?.enabledIDs = ids
+            guard let self, self.enabledStateSyncRevision == revision else { return }
+            self.enabledIDs = ids
         }
     }
 
@@ -624,17 +630,26 @@ final class PatchCatalogStore: ObservableObject {
                     var restored = Set<String>()
                     do {
                         if wasOn {
-                            if let lib = PatchProjectLibrary.load().first(where: { $0.packageURL.lastPathComponent == filename }),
-                               let receipt = DevicePatchService.latestReceipt(projectID: lib.uniqueID) {
-                                try DevicePatchService.restore(receipt: receipt, allowModifiedPatchedFiles: true)
+                            if let lib = PatchProjectLibrary.load().first(where: { $0.packageURL.lastPathComponent == filename }) {
+                                let receiptIDs: Set<UUID> = [lib.uniqueID, lib.id]
+                                let restoration = DevicePatchService.restoreAllReceipts(
+                                    projectIDs: receiptIDs,
+                                    allowModifiedPatchedFiles: true
+                                )
+                                guard restoration.ok else {
+                                    return ("ERRO — \(restoration.error ?? "Não foi possível confirmar a desativação do patch.")", true, restored)
+                                }
                                 return ("CONCLUÍDO", false, restored)
                             }
                             return ("DESATIVADO — NENHUM PATCH ATIVO", false, restored)
                         }
 
                         let libraries = PatchProjectLibrary.load()
-                        let peerProjectIDs = Set(sameCategoryPeers.compactMap { peer in
-                            libraries.first(where: { $0.packageURL.lastPathComponent == peer.localFilename })?.uniqueID
+                        let peerProjectIDs = Set(sameCategoryPeers.flatMap { peer -> [UUID] in
+                            guard let library = libraries.first(where: { $0.packageURL.lastPathComponent == peer.localFilename }) else {
+                                return []
+                            }
+                            return [library.uniqueID, library.id]
                         })
                         if !peerProjectIDs.isEmpty {
                             let recovery = DevicePatchService.restorePendingOriginals(
@@ -664,6 +679,7 @@ final class PatchCatalogStore: ObservableObject {
                 restoredPeerIDs = result.2
             }
 
+            self.enabledStateSyncRevision &+= 1
             for peerID in restoredPeerIDs { self.enabledIDs.remove(peerID) }
             if resultOn { self.enabledIDs.insert(itemID) }
             else { self.enabledIDs.remove(itemID) }

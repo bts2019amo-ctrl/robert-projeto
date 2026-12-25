@@ -9,6 +9,7 @@ BACKGROUND = (ROOT / "ThreeOneOSFive/views/GameSelectionView.swift").read_text()
 ACTIVATION = (ROOT / "ThreeOneOSFive/helpers/LicenseActivationView.swift").read_text()
 PROJECT = (ROOT / "ThreeOneOSFive.xcodeproj/project.pbxproj").read_text()
 CATALOG = (ROOT / "ThreeOneOSFive/helpers/PatchCatalogStore.swift").read_text()
+DEVICE_PATCH = (ROOT / "ThreeOneOSFive/helpers/DevicePatchService.swift").read_text()
 LICENSE = (ROOT / "ThreeOneOSFive/helpers/FilzaLicense.swift").read_text()
 
 # Keep the constellation static; a low-cost Canvas timeline explicitly redraws moving particles.
@@ -135,6 +136,14 @@ assert "return onlineCatalog.isEnabled(remote)" in CONTENT
 assert "project.id = legacyReceipt?.projectID ?? item.uniqueID" in (ROOT / "ThreeOneOSFive/views/PatchProjectsView.swift").read_text()
 assert "DevicePatchService.latestReceipt(projectID: item.uniqueID)" in (ROOT / "ThreeOneOSFive/views/PatchProjectsView.swift").read_text()
 assert "syncEnabledStates()" in CATALOG
+assert "appliedPatchIDs.contains(item.uniqueID) || appliedPatchIDs.contains(item.id)" in CONTENT
+assert "let receiptIDs: Set<UUID> = [item.uniqueID, item.id]" in CONTENT
+assert "restoreAllReceipts(projectIDs: receiptIDs)" in CONTENT
+assert "projectIDs: receiptIDs," in CATALOG
+assert "static func restoreAllReceipts(projectIDs: Set<UUID>" in DEVICE_PATCH
+assert "let stillPending = projectIDs.contains { hasPendingReceipt(projectID: $0) }" in DEVICE_PATCH
+assert "patchStateSyncRevision" in CONTENT and "revision == self.patchStateSyncRevision" in CONTENT
+assert "enabledStateSyncRevision" in CATALOG and "self.enabledStateSyncRevision == revision" in CATALOG
 
 # The old variable-rate speech synthesizer is replaced by cached WAV players in the app bundle.
 assert "AVSpeechSynthesizer" not in CONTENT

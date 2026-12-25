@@ -119,6 +119,16 @@ check(subset.failures.isEmpty && Mock.restored == [old.id] && Mock.receipts.coun
 Mock.receipts = []
 let empty = DevicePatchService.restorePendingOriginals(reconnect: true)
 check(empty.failures.isEmpty && empty.restoredTransactions == 0, "reconnect without active journals is valid and does not invent writes")
+let canonicalID = UUID(), legacyID = UUID()
+let canonicalReceipt = receipt(project: canonicalID, age: 5)
+let legacyReceipt = receipt(project: legacyID, age: 6)
+Mock.receipts = [canonicalReceipt, legacyReceipt]; Mock.restored = []
+let aliasesRestored = DevicePatchService.restoreAllReceipts(projectIDs: Set([canonicalID, legacyID]))
+check(aliasesRestored.ok && aliasesRestored.restored == 2 && Mock.restored == [legacyReceipt.id, canonicalReceipt.id], "deactivation restores current and legacy package IDs newest first")
+Mock.receipts = [legacyReceipt]; Mock.restored = []; Mock.failIDs = [legacyReceipt.id]
+let aliasFailure = DevicePatchService.restoreAllReceipts(projectIDs: Set([canonicalID, legacyID]))
+check(!aliasFailure.ok && aliasFailure.error != nil && Mock.receipts.contains { $0.id == legacyReceipt.id }, "deactivation remains failed while a legacy journal is pending")
+Mock.failIDs = []; Mock.receipts = []
 // iOS 27 com certificado pago (worse_query): desativar não espera túnel.
 let ios27 = receipt(project: a, age: 4)
 Mock.receipts = [ios27]; Mock.restored = []

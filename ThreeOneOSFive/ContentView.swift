@@ -24,6 +24,7 @@ struct ContentView: View {
     @State private var activePatchID: UUID?
     @State private var selectionTapLocked = false
     @State private var appliedPatchIDs: Set<UUID> = []
+    @State private var patchStateSyncRevision: UInt64 = 0
     @State private var showManualRestorePrompt = false
     @State private var selectedMainPage = 0
     @State private var selectedPatchDetails: PatchDetailsData?
@@ -137,12 +138,16 @@ struct ContentView: View {
     private let persistedPatchIDsKey = "com.hyperregedit.appliedPatchIDs"
 
     private func restorePersistedPatchIDs() {
-        let values = UserDefaults.standard.stringArray(forKey: persistedPatchIDsKey) ?? []
-        let stored = Set(values.compactMap(UUID.init(uuidString:)))
+        patchStateSyncRevision &+= 1
+        let revision = patchStateSyncRevision
         DispatchQueue.global(qos: .utility).async {
-            let pending = Set(DevicePatchService.pendingReceipts().map(\.projectID))
+            let receiptIDs = Set(DevicePatchService.pendingReceipts().map(\.projectID))
+            var pending = receiptIDs
+            for item in PatchProjectLibrary.load() where receiptIDs.contains(item.id) {
+                pending.insert(item.uniqueID)
+            }
             DispatchQueue.main.async {
-                guard !self.patchOperationBusy else { return }
+                guard revision == self.patchStateSyncRevision, !self.patchOperationBusy else { return }
                 self.appliedPatchIDs = pending
                 self.persistAppliedPatchIDs()
                 self.onlineCatalog.syncEnabledStates()
@@ -654,7 +659,7 @@ struct ContentView: View {
     private func isPatchApplied(_ item: PatchLibraryItem) -> Bool {
         // Receipts remain the source of truth; the catalog state bridges the
         // first remote apply while the library reloads the newly cached package.
-        if appliedPatchIDs.contains(item.uniqueID) { return true }
+        if appliedPatchIDs.contains(item.uniqueID) || appliedPatchIDs.contains(item.id) { return true }
         guard let remote = remoteCatalogItem(for: item) else { return false }
         return onlineCatalog.isEnabled(remote)
     }
@@ -1005,6 +1010,7 @@ struct ContentView: View {
         let rememberedApplied = isPatchApplied(item)
         let selectedCategory = category(for: item) ?? selectedGameTab.category
         let projectID = item.uniqueID
+        let receiptIDs: Set<UUID> = [item.uniqueID, item.id]
         let project = item.project
         let displayName = item.displayName
         patchOperationBusy = true
@@ -1013,7 +1019,7 @@ struct ContentView: View {
 
         DevicePatchService.operationQueue.async {
             // Estado real: qualquer journal pendente = patch já injetado.
-            let onDiskApplied = DevicePatchService.hasPendingReceipt(projectID: projectID)
+            let onDiskApplied = receiptIDs.contains { DevicePatchService.hasPendingReceipt(projectID: $0) }
             let wasApplied = rememberedApplied || onDiskApplied
 
             if !wasApplied, let project {
@@ -1041,34 +1047,34 @@ struct ContentView: View {
                         showActivationFailureAlert = true
                         showManualRestorePrompt = false
                     }
-                    onlineCatalog.syncEnabledStates()
                     patchOperationBusy = false
                     activePatchID = nil
                     selectionTapLocked = false
+                    restorePersistedPatchIDs()
                 }
                 return
             }
 
             // Já aplicado: desliga TUDO (todos os journals do projeto).
-            let result = DevicePatchService.restoreAllReceipts(projectID: projectID)
+            let result = DevicePatchService.restoreAllReceipts(projectIDs: receiptIDs)
             DispatchQueue.main.async { [self] in
                 if result.ok {
                     PatchAudioFeedback.originalRestored()
-                    appliedPatchIDs.remove(projectID)
+                    appliedPatchIDs.subtract(receiptIDs)
                     persistAppliedPatchIDs()
                     showManualRestorePrompt = false
                     patchMessage = "PATCH DESATIVADO"
                 } else {
-                    appliedPatchIDs.insert(projectID)
+                    appliedPatchIDs.formUnion(receiptIDs)
                     persistAppliedPatchIDs()
                     patchMessage = "NÃO FOI POSSÍVEL DESATIVAR"
                     activationFailureDetails = result.error ?? "No fue posible confirmar la restauración."
                     showActivationFailureAlert = true
                 }
-                onlineCatalog.syncEnabledStates()
                 patchOperationBusy = false
                 activePatchID = nil
                 selectionTapLocked = false
+                restorePersistedPatchIDs()
             }
         }
     }
