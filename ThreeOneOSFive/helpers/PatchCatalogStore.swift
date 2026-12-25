@@ -18,7 +18,7 @@ final class PatchCatalogStore: ObservableObject {
     @Published private(set) var enabledFeatures: Set<PatchCatalog.Category> = Set(PatchCatalog.Category.allCases)
     @Published private(set) var maintenanceEnabled = false
     @Published private(set) var maintenanceMessage = "O app está temporariamente em manutenção. Tente novamente mais tarde."
-    private var enabledIDs: Set<String> = []
+    @Published private(set) var enabledIDs: Set<String> = []
     private var enabledStateSyncRevision: UInt64 = 0
 
     private let cacheDir: URL
@@ -480,6 +480,19 @@ final class PatchCatalogStore: ObservableObject {
         enabledIDs.contains(item.id)
     }
 
+    func setEnabledState(_ isEnabled: Bool, for itemID: String) {
+        enabledStateSyncRevision &+= 1
+        var updated = enabledIDs
+        if isEnabled { updated.insert(itemID) }
+        else { updated.remove(itemID) }
+        enabledIDs = updated
+    }
+
+    func setEnabledState(_ isEnabled: Bool, localFilename: String) {
+        guard let item = items.first(where: { $0.localFilename == localFilename }) else { return }
+        setEnabledState(isEnabled, for: item.id)
+    }
+
     /// Clears the in-memory catalog state immediately after a full reset.
     /// The journals are already restored on disk; without this explicit clear,
     /// the old card could remain visually marked as active until a later sync.
@@ -580,6 +593,7 @@ final class PatchCatalogStore: ObservableObject {
         activeID = item.id
         let filename = item.localFilename
         let itemID = item.id
+        setEnabledState(!wasOn, for: itemID)
         let categoryKey = Self.normalizedCategory(item.cat)
         let selectedGameKey = item.game ?? SelectedGame.ffNormal.rawValue
         let sameCategoryPeers = categoryKey.map { selectedCategory in
@@ -621,6 +635,7 @@ final class PatchCatalogStore: ObservableObject {
                             .first(where: { $0.packageURL.lastPathComponent == filename })?.isLocked ?? false
                     }.value
                     if isLocked {
+                        self.setEnabledState(wasOn, for: itemID)
                         self.activeID = nil
                         onMain("PACOTE BAIXADO, MAS BLOQUEADO — TOQUE NO PATCH PARA DESBLOQUEAR.")
                         return
@@ -680,9 +695,11 @@ final class PatchCatalogStore: ObservableObject {
             }
 
             self.enabledStateSyncRevision &+= 1
-            for peerID in restoredPeerIDs { self.enabledIDs.remove(peerID) }
-            if resultOn { self.enabledIDs.insert(itemID) }
-            else { self.enabledIDs.remove(itemID) }
+            var updatedEnabledIDs = self.enabledIDs
+            for peerID in restoredPeerIDs { updatedEnabledIDs.remove(peerID) }
+            if resultOn { updatedEnabledIDs.insert(itemID) }
+            else { updatedEnabledIDs.remove(itemID) }
+            self.enabledIDs = updatedEnabledIDs
             self.activeID = nil
             onMain(message)
         }

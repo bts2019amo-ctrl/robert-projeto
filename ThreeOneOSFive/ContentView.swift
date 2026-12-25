@@ -25,6 +25,7 @@ struct ContentView: View {
     @State private var selectionTapLocked = false
     @State private var appliedPatchIDs: Set<UUID> = []
     @State private var patchStateSyncRevision: UInt64 = 0
+    @State private var optimisticPatchStates: [UUID: Bool] = [:]
     @State private var showManualRestorePrompt = false
     @State private var selectedMainPage = 0
     @State private var selectedPatchDetails: PatchDetailsData?
@@ -659,6 +660,9 @@ struct ContentView: View {
     private func isPatchApplied(_ item: PatchLibraryItem) -> Bool {
         // Receipts remain the source of truth; the catalog state bridges the
         // first remote apply while the library reloads the newly cached package.
+        if let optimistic = optimisticPatchStates[item.uniqueID] ?? optimisticPatchStates[item.id] {
+            return optimistic
+        }
         if appliedPatchIDs.contains(item.uniqueID) || appliedPatchIDs.contains(item.id) { return true }
         guard let remote = remoteCatalogItem(for: item) else { return false }
         return onlineCatalog.isEnabled(remote)
@@ -1008,9 +1012,13 @@ struct ContentView: View {
         // entrava no meio do apply e injetava duas vezes).
         selectionTapLocked = true
         let rememberedApplied = isPatchApplied(item)
+        let desiredApplied = !rememberedApplied
         let selectedCategory = category(for: item) ?? selectedGameTab.category
         let projectID = item.uniqueID
         let receiptIDs: Set<UUID> = [item.uniqueID, item.id]
+        let localFilename = item.packageURL.lastPathComponent
+        optimisticPatchStates[projectID] = desiredApplied
+        onlineCatalog.setEnabledState(desiredApplied, localFilename: localFilename)
         let project = item.project
         let displayName = item.displayName
         patchOperationBusy = true
@@ -1035,11 +1043,16 @@ struct ContentView: View {
                 DispatchQueue.main.async { [self] in
                     if message.hasPrefix("ATIVO") {
                         appliedPatchIDs.insert(projectID)
+                        onlineCatalog.setEnabledState(true, localFilename: localFilename)
                         if !isPersistentCategory(selectedCategory) {
                             showManualRestorePrompt = true
                         }
                         PatchAudioFeedback.bypassActivated()
+                    } else {
+                        appliedPatchIDs.subtract(receiptIDs)
+                        onlineCatalog.setEnabledState(false, localFilename: localFilename)
                     }
+                    optimisticPatchStates[projectID] = nil
                     persistAppliedPatchIDs()
                     patchMessage = message.hasPrefix("ATIVO") ? "PATCH ATIVO" : "NÃO FOI POSSÍVEL ATIVAR"
                     if !message.hasPrefix("ATIVO") {
@@ -1061,16 +1074,19 @@ struct ContentView: View {
                 if result.ok {
                     PatchAudioFeedback.originalRestored()
                     appliedPatchIDs.subtract(receiptIDs)
+                    onlineCatalog.setEnabledState(false, localFilename: localFilename)
                     persistAppliedPatchIDs()
                     showManualRestorePrompt = false
                     patchMessage = "PATCH DESATIVADO"
                 } else {
                     appliedPatchIDs.formUnion(receiptIDs)
+                    onlineCatalog.setEnabledState(true, localFilename: localFilename)
                     persistAppliedPatchIDs()
                     patchMessage = "NÃO FOI POSSÍVEL DESATIVAR"
                     activationFailureDetails = result.error ?? "No fue posible confirmar la restauración."
                     showActivationFailureAlert = true
                 }
+                optimisticPatchStates[projectID] = nil
                 patchOperationBusy = false
                 activePatchID = nil
                 selectionTapLocked = false

@@ -144,6 +144,11 @@ assert "static func restoreAllReceipts(projectIDs: Set<UUID>" in DEVICE_PATCH
 assert "let stillPending = projectIDs.contains { hasPendingReceipt(projectID: $0) }" in DEVICE_PATCH
 assert "patchStateSyncRevision" in CONTENT and "revision == self.patchStateSyncRevision" in CONTENT
 assert "enabledStateSyncRevision" in CATALOG and "self.enabledStateSyncRevision == revision" in CATALOG
+assert "@Published private(set) var enabledIDs: Set<String> = []" in CATALOG
+assert "setEnabledState(!wasOn, for: itemID)" in CATALOG
+assert "optimisticPatchStates[projectID] = desiredApplied" in CONTENT
+assert 'return isEnabled ? "ATIVANDO" : "DESATIVANDO"' in DESIGN
+assert 'return isSpanish ? "DESACTIVADO" : "DESATIVADO"' in DESIGN
 
 # The old variable-rate speech synthesizer is replaced by cached WAV players in the app bundle.
 assert "AVSpeechSynthesizer" not in CONTENT

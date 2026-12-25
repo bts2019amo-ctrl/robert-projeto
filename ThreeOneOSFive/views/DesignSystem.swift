@@ -451,12 +451,15 @@ struct PremiumPatchCard: View {
         return isAvailable ? color : Color.white.opacity(0.42)
     }
     private var stateLabel: String {
-        if isBusy { return isSpanish ? "PROCESANDO" : "PROCESSANDO" }
+        if isBusy {
+            if isSpanish { return isEnabled ? "ACTIVANDO" : "DESACTIVANDO" }
+            return isEnabled ? "ATIVANDO" : "DESATIVANDO"
+        }
         if isPending { return isSpanish ? "EN ESPERA" : "AGUARDANDO" }
         if isEnabled { return isSpanish ? "ACTIVO" : "ATIVO" }
         if isDownloadable { return "REMOTO" }
         if !isAvailable { return isSpanish ? "NO DISPONIBLE" : "INDISPONÍVEL" }
-        return isSpanish ? "LISTO" : "PRONTO"
+        return isSpanish ? "DESACTIVADO" : "DESATIVADO"
     }
 		private var isSkinTab: Bool { target.uppercased() == "SKIN" }
 		private var iconSize: CGFloat { isSkinTab ? 96 : 54 }
