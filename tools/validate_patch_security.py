@@ -204,13 +204,15 @@ def main() -> int:
             and 'feedback.impactOccurred(intensity: 0.78)' in view
             and 'if message.hasPrefix("ATIVO")' in view,
             "successful patch activation and restoration provide cached Brazilian WAV voice and haptic feedback")
-    require('isBusy: onlineCatalog.isRefreshing' not in view and 'LazyVStack(spacing: 10)' in view,
-            "background catalog refresh does not dim the whole options list; rows are lazy-rendered")
+    require('isBusy: onlineCatalog.isRefreshing' not in view
+            and ('LazyVStack(spacing: 10)' in view or 'LazyVGrid(columns:' in view),
+            "background catalog refresh does not dim the whole options list; rows/cards are lazy-rendered")
     dashboard = between(view, "private var dashboardPage: some View", "private var manualRestorePrompt")
+    loading_overlay = between(dashboard, ".overlay(alignment: .topTrailing) {", "\n            .animation(")
     require('if patchStore.isLoading' in dashboard
             and '.overlay(alignment: .topTrailing)' in dashboard
             and 'Carregando patches' in dashboard
-            and 'HStack(spacing: 8)' not in dashboard,
+            and 'HStack(spacing: 8)' not in loading_overlay,
             "patch loading indicator overlays the list without changing its height")
     require('modeSelectionButton' not in view
             and '@AppStorage("filzaBypass.automaticPatchMode")' not in view
